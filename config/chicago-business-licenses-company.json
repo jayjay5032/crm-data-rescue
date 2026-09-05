@@ -1,0 +1,69 @@
+{
+  "name": "chicago-business-licenses-company",
+  "notes": "Same source data as chicago-business-licenses, tuned to a DIFFERENT definition of duplicate. The default profile treats a company at two locations as two records (location-level identity, which is what a CRM usually wants for accounts with real sites). This profile treats them as one (company-level identity, which is what a finance or account-management team usually wants). Neither is correct in the abstract -- the client picks, and this pair of profiles exists to show them the cost of each choice in precision and recall. Reads the export already cached by the default profile rather than re-downloading it.",
+
+  "source": {
+    "kind": "local",
+    "path": "data/raw/chicago-business-licenses/source.csv"
+  },
+
+  "columns": {
+    "id": "id",
+    "legal_name": "org_name",
+    "doing_business_as_name": "dba",
+    "address": "address",
+    "city": "city",
+    "state": "state",
+    "zip_code": "postcode",
+    "date_issued": "date",
+    "account_number": "passthrough",
+    "site_number": "passthrough",
+    "license_id": "passthrough",
+    "license_number": "passthrough",
+    "license_description": "passthrough",
+    "business_activity": "passthrough",
+    "application_type": "passthrough",
+    "license_status": "passthrough",
+    "license_start_date": "passthrough",
+    "expiration_date": "passthrough"
+  },
+
+  "merge_threshold": 0.90,
+  "review_threshold": 0.75,
+
+  "weights": {
+    "name": 0.90,
+    "address": 0.05,
+    "postcode": 0.05,
+    "phone": 0.00,
+    "email": 0.00
+  },
+
+  "name_provenance": {
+    "enabled": true,
+    "legal_to_legal": 1.0,
+    "legal_to_dba": 0.80,
+    "dba_to_dba": 0.70,
+    "_why": "the single largest accuracy change in the pipeline. Measured: precision 82.8% -> 99.5%, recall 99.4% -> 100.0%, F1 0.904 -> 0.997, false merges 22,955 -> 563. The residual 563 is the irreducible floor of pairs sharing a legal name across different accounts."
+  },
+
+  "cohesion": {
+    "enabled": true,
+    "mode": "min",
+    "floor": null,
+    "max_cluster_size": 0,
+    "max_cross_pairs": 40000,
+    "_why": "mode=min with the floor inheriting review_threshold (0.75). Measured: precision 75.9% -> 82.9%, recall 100.0% -> 99.4%, F1 0.863 -> 0.904, false merges 35,310 -> 22,904. Floors 0.75-0.90 are equivalent; 0.93 collapses recall because same-name pairs score 0.915."
+  },
+
+  "name_frequency": {
+    "enabled": false,
+    "min_records_to_discount": 3,
+    "floor": 0.25,
+    "_why": "disabled after measurement: enabling it at min_records_to_discount=3 moved precision 75.9% -> 78.3% but recall 100.0% -> 46.4% (F1 0.863 -> 0.583). No setting swept improved F1. See README."
+  },
+
+  "blocking": ["name_key"],
+  "dayfirst": false,
+  "default_country": "1"
+}

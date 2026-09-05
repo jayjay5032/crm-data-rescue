@@ -1,0 +1,13 @@
+Copyright (c) 2026 Ruei-Han Chang. All rights reserved.
+
+This repository is published so that its method and its results can be inspected and
+verified. You are welcome to read it, run it against the public dataset it references,
+evaluate it, and quote from it with attribution.
+
+It is not licensed for reuse in a commercial product or service, or for redistribution as
+part of one, without written permission. If that is what you want to do, ask -- the answer is
+often yes.
+
+No warranty of any kind is given. The software operates on data migrations, which are
+irreversible in the systems they load into; anyone running it does so on their own copies and
+at their own risk.

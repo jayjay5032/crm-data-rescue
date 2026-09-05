@@ -1,0 +1,3 @@
+# Optional. The core pipeline runs on the standard library alone.
+# openpyxl is only needed for .xlsx report/deliverable output; CSV output needs nothing.
+openpyxl>=3.1

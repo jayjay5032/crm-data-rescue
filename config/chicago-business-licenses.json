@@ -1,0 +1,71 @@
+{
+  "name": "chicago-business-licenses",
+  "notes": "City of Chicago Business Licenses (Socrata r5kz-chrr). Public open data, used as the demonstration dataset because it has the same pathologies as a neglected CRM: one organization appearing many times across sites and renewals, legal name vs trading name, inconsistent address abbreviation, ZIP+4 mixed with ZIP5, and account_number acting as the real-world 'customer' key so measured duplicate detection can be checked against it.",
+
+  "source": {
+    "kind": "socrata",
+    "url": "https://data.cityofchicago.org/resource/r5kz-chrr.json",
+    "portal": "https://data.cityofchicago.org/Community-Economic-Development/Business-Licenses/r5kz-chrr",
+    "licence": "City of Chicago Open Data terms"
+  },
+
+  "columns": {
+    "id": "id",
+    "legal_name": "org_name",
+    "doing_business_as_name": "dba",
+    "address": "address",
+    "city": "city",
+    "state": "state",
+    "zip_code": "postcode",
+    "date_issued": "date",
+    "account_number": "passthrough",
+    "site_number": "passthrough",
+    "license_id": "passthrough",
+    "license_number": "passthrough",
+    "license_description": "passthrough",
+    "business_activity": "passthrough",
+    "application_type": "passthrough",
+    "license_status": "passthrough",
+    "license_start_date": "passthrough",
+    "expiration_date": "passthrough"
+  },
+
+  "merge_threshold": 0.92,
+  "review_threshold": 0.80,
+
+  "weights": {
+    "name": 0.45,
+    "address": 0.30,
+    "postcode": 0.10,
+    "phone": 0.10,
+    "email": 0.05
+  },
+
+  "name_provenance": {
+    "enabled": true,
+    "legal_to_legal": 1.0,
+    "legal_to_dba": 0.80,
+    "dba_to_dba": 0.70,
+    "_why": "measured: precision 99.2% -> 99.9%, false merges 175 -> 21, recall unchanged. Factors at or below 0.80/0.70 all measure identically, so this is a plateau not a tuned edge."
+  },
+
+  "cohesion": {
+    "enabled": true,
+    "mode": "min",
+    "floor": null,
+    "max_cluster_size": 0,
+    "max_cross_pairs": 40000,
+    "_why": "mode=min with the floor inheriting review_threshold (0.80). Measured: precision 99.0% -> 99.2%, false merges 217 -> 175, recall unchanged. Floors 0.70-0.85 all give the same F1, so this is a plateau rather than a tuned knife-edge."
+  },
+
+  "name_frequency": {
+    "enabled": false,
+    "min_records_to_discount": 3,
+    "floor": 0.25,
+    "_why": "disabled after measurement: this dataset's common names are large legitimate operators (Waste Management, 57 records at one postcode), not generic names shared by unrelated businesses. Enabling it moved precision 99.0% -> 99.0% and recall 19.1% -> 18.7%."
+  },
+
+  "blocking": ["postcode_name4", "phone"],
+  "dayfirst": false,
+  "default_country": "1"
+}
