@@ -101,6 +101,12 @@ Outputs land in `output/<profile-name>/`.
 40,000 City of Chicago business licence records, fetched 2026-09-05. Full run: ~13 seconds
 after download, on a laptop, single-threaded, no third-party packages.
 
+**Every table below was re-measured against the current code on 2026-09-08** by re-running
+each swept configuration end to end, rather than being carried forward from the run that
+first produced it. An earlier revision quoted figures from the code state each feature was
+developed in, which drifted by up to 0.5% once later features landed; those tables no longer
+reproduced from a clean checkout, which for this repository is the defect that matters most.
+
 | | |
 |---|---|
 | Records in | 40,000 |
@@ -191,18 +197,18 @@ Swept against held-out ground truth on the company-level policy:
 
 | legal-legal | legal-dba | dba-dba | precision | recall | F1 | false merges |
 |---|---|---|---|---|---|---|
-| 1.0 | 1.0 | 1.0 (off) | 82.8% | 99.4% | 0.904 | 22,955 |
-| 1.0 | 0.95 | 0.90 | 98.8% | 100.0% | 0.994 | 1,374 |
-| 1.0 | 0.90 | 0.85 | 99.4% | 100.0% | 0.997 | 624 |
-| 1.0 | **0.80** | **0.70** | **99.5%** | **100.0%** | **0.997** | **563** |
-| 1.0 | 0.60 | 0.50 | 99.5% | 100.0% | 0.997 | 563 |
+| 1.0 | 1.0 | 1.0 (off) | 82.9% | 99.3% | 0.904 | 22,868 |
+| 1.0 | 0.95 | 0.90 | 98.8% | 99.9% | 0.993 | 1,355 |
+| 1.0 | 0.90 | 0.85 | 99.4% | 99.9% | 0.997 | 622 |
+| 1.0 | **0.80** | **0.70** | **99.5%** | **99.9%** | **0.997** | **561** |
+| 1.0 | 0.60 | 0.50 | 99.5% | 99.9% | 0.997 | 561 |
 
 **This is the single largest accuracy change in the pipeline**: F1 0.904 → 0.997, false merges
-22,955 → 563, and recall went *up* rather than trading off. On the location-level policy,
+22,868 → 561, and recall went *up* rather than trading off. On the location-level policy,
 precision 99.2% → **99.9%** and false merges 175 → **21**, recall unchanged. Everything at or
 below 0.80/0.70 measures identically, so the defaults sit at the start of a plateau.
 
-The 563 residual is the floor identified earlier: pairs sharing a *registered legal name*
+The 561 residual is the floor identified earlier: pairs sharing a *registered legal name*
 across different accounts. Separating those needs a signal this dataset does not contain.
 
 #### It also made cluster cohesion redundant here
@@ -226,16 +232,17 @@ postcode, phone and email rather than every score simply sinking. Configured per
 ```
 
 **It does not help on this dataset, and the setting ships disabled.** Swept against the
-held-out ground truth on the company-level policy:
+held-out ground truth on the company-level policy, with cluster cohesion and name-provenance
+weighting both off so the frequency discount is the only variable:
 
 | enabled | min_records | floor | precision | recall | F1 | false merges |
 |---|---|---|---|---|---|---|
-| off | — | — | 75.9% | 100.0% | **0.863** | 35,310 |
-| on | 3 | 0.25 | **78.3%** | 46.4% | 0.583 | 14,327 |
-| on | 10 | 0.25 | 72.0% | 73.0% | 0.725 | 31,611 |
-| on | 25 | 0.25 | 74.8% | 93.7% | 0.832 | 35,199 |
-| on | 50 | 0.25 | 75.9% | 100.0% | 0.863 | 35,310 |
-| on | 3 | 0.80 | 75.8% | 92.8% | 0.834 | 33,031 |
+| off | — | — | 76.0% | 99.9% | **0.863** | 35,123 |
+| on | 3 | 0.25 | **78.4%** | 46.3% | 0.582 | 14,196 |
+| on | 10 | 0.25 | 72.0% | 72.8% | 0.724 | 31,425 |
+| on | 25 | 0.25 | 74.8% | 93.6% | 0.832 | 35,012 |
+| on | 50 | 0.25 | 76.0% | 99.9% | 0.863 | 35,123 |
+| on | 3 | 0.80 | 75.8% | 92.7% | 0.834 | 32,845 |
 
 No setting improves F1; the best rows are the ones where the discount is effectively inert.
 At the aggressive setting it removes 21,000 false merges and 60,000 true ones.
@@ -275,12 +282,12 @@ name-provenance weighting existed** — with provenance on, this check now refus
 
 | mode | floor | unions refused | precision | recall | F1 | false merges |
 |---|---|---|---|---|---|---|
-| off | — | 0 | 75.9% | 100.0% | 0.863 | 35,310 |
-| min | 0.75 | 1,929 | 82.8% | 99.4% | **0.904** | 22,955 |
-| min | 0.80 | 1,965 | **82.9%** | 99.4% | **0.904** | 22,904 |
-| min | 0.90 | 1,965 | 82.9% | 99.4% | **0.904** | 22,904 |
-| min | 0.93 | 104,262 | 96.6% | 27.3% | 0.425 | 1,061 |
-| mean | 0.85 | 1,646 | 82.8% | 99.6% | 0.904 | 23,066 |
+| off | — | 0 | 76.0% | 99.9% | 0.863 | 35,123 |
+| min | 0.75 | 1,929 | **82.9%** | 99.3% | **0.904** | 22,868 |
+| min | 0.80 | 1,965 | **82.9%** | 99.3% | **0.904** | 22,818 |
+| min | 0.90 | 1,965 | 82.9% | 99.3% | **0.904** | 22,818 |
+| min | 0.93 | 104,262 | 96.6% | 27.1% | 0.423 | 1,061 |
+| mean | 0.85 | 1,646 | 82.8% | 99.5% | 0.904 | 22,979 |
 
 Floors from 0.70 to 0.90 are a **plateau**, not a tuned knife-edge — the setting is robust.
 0.93 collapses because same-name pairs under that profile score 0.915, so the floor starts
@@ -321,9 +328,12 @@ the way blocking actually works:
 | `name_key` **or** `name_key_alt` (what blocking does) | 135,730 | 111,499 | **24,231** | 82.1% |
 
 So the accounting is: **~11,000** false merges came from chaining, not 34,000, and cohesion
-removed **12,406** — essentially all of the chaining. The **~22,900 that remain are directly
+removed **12,255** — essentially all of the chaining. The **~22,870 that remain are directly
 scored pairs**, not closure artifacts: two records that genuinely share a trading name but
 are different businesses.
+
+(Both rows above were measured before name-provenance weighting existed, so the 563 in that
+table is that state's figure and not the shipped 561.)
 
 That points at the next fix, and it is a different one: `best_name_match` takes the best
 score across the legal/trading cross product, treating a trading-name match as equal
