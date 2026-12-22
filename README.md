@@ -296,8 +296,10 @@ refuses nothing (see above):
 | mean | 0.85 | 1,646 | 82.8% | 99.6% | **0.904** | 23,066 |
 
 Floors from 0.70 to 0.90 are a **plateau**, not a tuned knife-edge — the setting is robust.
-0.93 collapses because same-name pairs under that profile score 0.915, so the floor starts
-rejecting genuine matches. On the location-level policy the effect is smaller but free:
+0.93 collapses because of that profile's weights (name 0.90, address 0.05, postcode 0.05):
+two records with the same name at a different postcode score 0.90 + 0.05 × address similarity,
+which is at most 0.95. A minimum floor of 0.93 rejects every such pair whose addresses are
+less than 60% similar, and different sites of one company are exactly those pairs. On the location-level policy the effect is smaller but free:
 precision 99.0% → **99.2%**, false merges 217 → **175**, recall unchanged.
 
 Cost: 8,208 extra pair comparisons on 40,000 records, because pairs already scored during
