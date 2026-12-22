@@ -72,7 +72,7 @@ python -m src.pipeline pdf --profile config/chicago-business-licenses.json
 python -m src.pipeline all --profile config/chicago-business-licenses.json --limit 40000
 ```
 
-Run the tests with `python -m unittest discover -s tests -t .` (131 tests, no dependencies).
+Run the tests with `python -m unittest discover -s tests -t .` (139 tests, no dependencies).
 
 Outputs land in `output/<profile-name>/`.
 
@@ -107,6 +107,13 @@ first produced it. An earlier revision quoted figures from the code state each f
 developed in, which drifted by up to 0.5% once later features landed; those tables no longer
 reproduced from a clean checkout, which for this repository is the defect that matters most.
 
+**Corrected 2026-12-22.** `score-truth` keyed the ground truth on the source's own id column
+rather than on the resolved record id. Each of the 127 repeated source keys therefore counted
+as a missed pair that could never be found, and every real pair involving a suffixed copy was
+left out. The headline accuracy table and the shipped-settings rows below are re-measured with
+the fix; the other sweep rows are the 2026-09-08 figures, and on the rows that were
+re-measured the fix moved recall by at most 0.2 points and false merges by 2.
+
 | | |
 |---|---|
 | Records in | 40,000 |
@@ -130,8 +137,8 @@ a feature the matcher could use would be circular.
 
 | Policy | Precision | Recall | F1 | False merges | Missed pairs |
 |---|---|---|---|---|---|
-| **Location-level** (`chicago-business-licenses.json`) | **99.9%** | 19.1% | 0.32 | 21 | 90,030 |
-| **Company-level** (`chicago-business-licenses-company.json`) | 99.5% | **99.9%** | **0.997** | 561 | 127 |
+| **Location-level** (`chicago-business-licenses.json`) | **99.9%** | 19.3% | 0.32 | 21 | 90,009 |
+| **Company-level** (`chicago-business-licenses-company.json`) | 99.5% | **100.0%** | **0.997** | 563 | 0 |
 
 _Both rows are with cluster cohesion and name-provenance weighting on; the before/after for
 each is below._
@@ -152,8 +159,8 @@ it explicitly is how a client ends up with an outcome nobody chose.
 
 Before name-provenance weighting, the company-level configuration's pair threshold did no
 work — every pair surviving its `name_key` blocking scored above it, so blocking *was* the
-rule. It now does: 188 pairs land in the review band and 13,830 clusters form from 19,860
-records.
+rule. It now does: 188 pairs land in the review band, and 19,860 records form 6,030 clusters,
+merging 13,830 records away.
 
 ### Known limitations
 
@@ -168,7 +175,7 @@ records.
 - **Cluster cohesion is on but currently refuses nothing** — see below. Once name-provenance
   weighting stopped the bad pairs from scoring highly in the first place, there was no
   chaining left for it to catch. Kept as a guardrail; it costs nothing when it is not firing.
-- **The residual 561 false merges are pairs sharing a registered legal name across different
+- **The residual 563 false merges are pairs sharing a registered legal name across different
   accounts.** Distinguishing those needs a signal this data does not contain.
 
 ### Name-provenance weighting: a trading-name match is not a legal-name match
@@ -200,15 +207,18 @@ Swept against held-out ground truth on the company-level policy:
 | 1.0 | 1.0 | 1.0 (off) | 82.9% | 99.3% | 0.904 | 22,868 |
 | 1.0 | 0.95 | 0.90 | 98.8% | 99.9% | 0.993 | 1,355 |
 | 1.0 | 0.90 | 0.85 | 99.4% | 99.9% | 0.997 | 622 |
-| 1.0 | **0.80** | **0.70** | **99.5%** | **99.9%** | **0.997** | **561** |
+| 1.0 | **0.80** | **0.70** | **99.5%** | **100.0%** | **0.997** | **563** |
 | 1.0 | 0.60 | 0.50 | 99.5% | 99.9% | 0.997 | 561 |
 
+_The shipped row (bold) is re-measured with the corrected scorer; the others are the
+2026-09-08 figures, which under-counted recall by about 0.1 point and false merges by 2._
+
 **This is the single largest accuracy change in the pipeline**: F1 0.904 → 0.997, false merges
-22,868 → 561, and recall went *up* rather than trading off. On the location-level policy,
+22,868 → 563, and recall went *up* rather than trading off. On the location-level policy,
 precision 99.2% → **99.9%** and false merges 175 → **21**, recall unchanged. Everything at or
 below 0.80/0.70 measures identically, so the defaults sit at the start of a plateau.
 
-The 561 residual is the floor identified earlier: pairs sharing a *registered legal name*
+The 563 residual is the floor identified earlier: pairs sharing a *registered legal name*
 across different accounts. Separating those needs a signal this dataset does not contain.
 
 #### It also made cluster cohesion redundant here
@@ -332,8 +342,9 @@ removed **12,255** — essentially all of the chaining. The **~22,870 that remai
 scored pairs**, not closure artifacts: two records that genuinely share a trading name but
 are different businesses.
 
-(Both rows above were measured before name-provenance weighting existed, so the 563 in that
-table is that state's figure and not the shipped 561.)
+(Both rows above were measured before name-provenance weighting existed. The 563 in the first
+row equals the shipped figure: the 561 quoted here before 2026-12-22 came from the `score-truth`
+keying error described under "Results on the sample dataset".)
 
 That points at the next fix, and it is a different one: `best_name_match` takes the best
 score across the legal/trading cross product, treating a trading-name match as equal

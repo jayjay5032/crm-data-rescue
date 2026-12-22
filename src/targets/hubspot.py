@@ -10,13 +10,16 @@ from __future__ import annotations
 # canonical role -> (destination property, human label shown in the mapping document)
 COMPANY_PROPERTIES = {
     "org_name": ("name", "Company name"),
-    "dba": ("hs_additional_domains", "Trading / DBA name"),
+    # No native company property holds a trading name or an email address. 'domain' and
+    # 'hs_additional_domains' hold website domains (and 'domain' is HubSpot's company
+    # dedupe key), so neither is used; these two go to custom properties named in notes().
+    "dba": ("dba_name", "Trading / DBA name (custom property)"),
     "address": ("address", "Street address"),
     "city": ("city", "City"),
     "state": ("state", "State/Region"),
     "postcode": ("zip", "Postal code"),
     "phone": ("phone", "Phone number"),
-    "email": ("domain", "Company domain / email"),
+    "email": ("company_email", "Company email (custom property)"),
     "date": ("createdate", "Create date"),
 }
 
@@ -65,8 +68,9 @@ def notes() -> list[str]:
         "duplicates everything it already loaded. Import once, verify, then reconcile.",
         "'createdate' is settable on import but HubSpot ignores it on some plans and stamps "
         "the import time instead. Confirm on a 10-row test import before loading in full.",
-        "The DBA/trading name has no native company property. It is mapped here to a field "
-        "that must exist as a custom property, or it will be dropped silently on import.",
+        "The DBA/trading name and a company's email address have no native company property. "
+        "They are mapped here to 'dba_name' and 'company_email', which must exist as custom "
+        "properties, or they will be dropped silently on import.",
         "Country is not mapped: the source has no country column, and defaulting it to 'US' "
         "would be inventing data. Set it in HubSpot after load if every record is domestic.",
         "Import in batches of no more than 100,000 rows; larger files time out.",

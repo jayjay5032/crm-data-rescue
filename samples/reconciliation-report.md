@@ -1,6 +1,6 @@
 # Migration reconciliation — chicago-business-licenses
 
-**Prepared 2026-09-05**  ·  Destination: `hubspot:company`
+**Prepared 2026-12-22**  ·  Destination: `hubspot:company`
 
 > This analysis was produced from a public dataset as a demonstration of method. It contains no client data.
 
@@ -47,7 +47,7 @@ _'Conflicts' counts groups where a merged record held a different value from the
 
 - HubSpot deduplicates companies on domain and contacts on email. If those are empty the importer creates a new record every time, so a re-run after a partial failure duplicates everything it already loaded. Import once, verify, then reconcile.
 - 'createdate' is settable on import but HubSpot ignores it on some plans and stamps the import time instead. Confirm on a 10-row test import before loading in full.
-- The DBA/trading name has no native company property. It is mapped here to a field that must exist as a custom property, or it will be dropped silently on import.
+- The DBA/trading name and a company's email address have no native company property. They are mapped here to 'dba_name' and 'company_email', which must exist as custom properties, or they will be dropped silently on import.
 - Country is not mapped: the source has no country column, and defaulting it to 'US' would be inventing data. Set it in HubSpot after load if every record is domestic.
 - Import in batches of no more than 100,000 rows; larger files time out.
 

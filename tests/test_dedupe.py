@@ -440,6 +440,14 @@ class TestSurvivorship(unittest.TestCase):
         ]
         self.assertEqual(records[survivor_index(records, [0, 1])].source_id, "b")
 
+    def test_undated_record_does_not_count_as_most_recent(self):
+        # Matches `date_value DESC` in sql/03_exact_duplicates.sql: an empty date sorts last.
+        records = [
+            make(source_id="a", completeness=0.9, date_value=""),
+            make(source_id="b", completeness=0.9, date_value="2020-01-01"),
+        ]
+        self.assertEqual(records[survivor_index(records, [0, 1])].source_id, "b")
+
     def test_final_tie_broken_by_lowest_id_deterministically(self):
         records = [
             make(source_id="b", completeness=0.9, date_value="2026-01-01"),

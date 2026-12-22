@@ -18,6 +18,7 @@ BigQuery with almost no change.
 from __future__ import annotations
 
 import csv
+import json
 import re
 import sqlite3
 import sys
@@ -143,16 +144,20 @@ def build(profile: Profile, source_csv: Path, log=print) -> Path:
         # key. Storing it here rather than re-deriving it downstream is what keeps the
         # rollback file complete: keying raw rows by the source's own id silently collapses
         # duplicated keys and loses those rows, which the reconciliation check catches.
+        # _overflow holds, as a JSON list, any cells a row had beyond the header -- usually an
+        # unquoted comma in a free-text field. Kept rather than cut off, so raw and the
+        # rollback file still hold every value the export contained.
         conn.execute(
-            f"CREATE TABLE raw (_row INTEGER PRIMARY KEY, _source_id TEXT NOT NULL, {columns_sql})"
+            f"CREATE TABLE raw (_row INTEGER PRIMARY KEY, _source_id TEXT NOT NULL, {columns_sql}, "
+            "_overflow TEXT NOT NULL DEFAULT '')"
         )
         conn.execute(NORMALIZED_DDL)
         conn.execute(FLAGS_DDL)
 
-        placeholders = ", ".join("?" * (len(safe_headers) + 2))
+        placeholders = ", ".join("?" * (len(safe_headers) + 3))
         insert_raw = (
             f'INSERT INTO raw (_row, _source_id, '
-            f'{", ".join(chr(34) + h + chr(34) for h in safe_headers)}) '
+            f'{", ".join(chr(34) + h + chr(34) for h in safe_headers)}, _overflow) '
             f"VALUES ({placeholders})"
         )
         insert_norm = (
@@ -176,14 +181,21 @@ def build(profile: Profile, source_csv: Path, log=print) -> Path:
         row_count = 0
         skipped_no_id = 0
         duplicate_ids = 0
+        overflow_rows = 0
         seen_ids: set[str] = set()
 
         for row_number, row in enumerate(reader, start=1):
-            # Ragged rows are normal in hand-edited exports; pad rather than fail.
+            # Ragged rows are normal in hand-edited exports; pad rather than fail, and keep
+            # any surplus cells in _overflow rather than dropping them.
+            overflow = ""
             if len(row) < len(safe_headers):
                 row = row + [""] * (len(safe_headers) - len(row))
             elif len(row) > len(safe_headers):
+                extra = row[len(safe_headers):]
                 row = row[: len(safe_headers)]
+                if any(cell.strip() for cell in extra):
+                    overflow = json.dumps(extra)
+                    overflow_rows += 1
 
             record = dict(zip(headers, row))
             source_id = (record.get(id_col) or "").strip()
@@ -198,7 +210,7 @@ def build(profile: Profile, source_csv: Path, log=print) -> Path:
             seen_ids.add(source_id)
 
             row_count += 1
-            raw_batch.append((row_count, source_id, *row))
+            raw_batch.append((row_count, source_id, *row, overflow))
 
             values: dict[str, str] = {}
             role_flags: dict[str, str] = {}
@@ -262,6 +274,7 @@ def build(profile: Profile, source_csv: Path, log=print) -> Path:
             ("source_rows_loaded", str(row_count)),
             ("skipped_missing_id", str(skipped_no_id)),
             ("duplicate_source_ids", str(duplicate_ids)),
+            ("rows_with_overflow_cells", str(overflow_rows)),
             ("column_map", repr(safe_to_original)),
         ],
     )
@@ -273,6 +286,11 @@ def build(profile: Profile, source_csv: Path, log=print) -> Path:
         log(f"  WARNING: {skipped_no_id:,} rows had no value in the id column and were skipped")
     if duplicate_ids:
         log(f"  WARNING: {duplicate_ids:,} rows shared a source id; suffixed and reported")
+    if overflow_rows:
+        log(
+            f"  WARNING: {overflow_rows:,} rows had more cells than the header; the surplus "
+            "is kept in raw._overflow and the rollback file -- check the export's quoting"
+        )
     return path
 
 

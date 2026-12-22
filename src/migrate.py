@@ -6,7 +6,7 @@ that cleans a spreadsheet. What a client is actually frightened of is not knowin
 something was lost, and the only answer to that is arithmetic they can check:
 
     rows in the source file
-  - rows with no primary key (listed individually)
+  - rows with no primary key (counted and reported)
   = rows loaded
   - rows merged away as duplicates (each one named, with what it merged into)
   = rows in the import file
@@ -243,6 +243,8 @@ def run(profile: Profile, target: str = "hubspot", object_type: str = "company",
     for source_id, raw in raw_rows.items():
         survivor = member_to_survivor.get(source_id, source_id)
         raw_copy = {k: v for k, v in raw.items() if k not in ("_row", "_source_id")}
+        if not raw_copy.get("_overflow"):
+            raw_copy.pop("_overflow", None)   # column appears only when a row overflowed
         raw_copy["_record_id"] = source_id
         raw_copy["_disposition"] = "kept" if survivor == source_id else "merged_into_survivor"
         raw_copy["_survivor_id"] = survivor
@@ -258,6 +260,15 @@ def run(profile: Profile, target: str = "hubspot", object_type: str = "company",
     merged_away = sum(len(v) for v in survivor_to_merged.values())
     expected_output = rows_loaded - merged_away
 
+    # Checked record by record, not by arithmetic: a clusters.csv left over from another
+    # build can name a survivor that is not in this one, and its members then vanish while
+    # the counts still add up.
+    dest_ids = {r["source_record_id"] for r in dest_rows}
+    accounted_for = sum(
+        1 for source_id in normalized
+        if source_id in dest_ids or member_to_survivor.get(source_id) in dest_ids
+    )
+
     checks = [
         {
             "check": "row_arithmetic",
@@ -270,9 +281,9 @@ def run(profile: Profile, target: str = "hubspot", object_type: str = "company",
             "check": "no_record_lost",
             "statement": "every loaded record is either in the import file or named as "
                          "merged into a record that is",
-            "left": len(dest_rows) + merged_away,
+            "left": accounted_for,
             "right": rows_loaded,
-            "passed": (len(dest_rows) + merged_away) == rows_loaded,
+            "passed": accounted_for == rows_loaded,
         },
         {
             "check": "rollback_completeness",

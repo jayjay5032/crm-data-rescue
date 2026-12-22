@@ -416,9 +416,16 @@ def survivor_index(records: list[Record], members: list[int]) -> int:
     """
     # Sorted rather than max() so the "lowest source id" leg of the tie-break reads as what
     # it is. Descending on completeness and date, ascending on id.
+    # A record with no date is not "the most recent": it sorts after every dated record, as
+    # it does under `date_value DESC` in sql/03_exact_duplicates.sql.
     ordered = sorted(
         members,
-        key=lambda i: (-records[i].completeness, _desc_str(records[i].date_value), records[i].source_id),
+        key=lambda i: (
+            -records[i].completeness,
+            not records[i].date_value,
+            _desc_str(records[i].date_value),
+            records[i].source_id,
+        ),
     )
     return ordered[0]
 
@@ -661,7 +668,9 @@ def _write_csv(rows: list[dict], path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def _cluster_map(profile: Profile) -> dict[str, str]:
-    """source_id -> cluster label, for every record (singletons included).
+    """source_id -> cluster label, for every record in a multi-record cluster.
+
+    Singletons are absent, which is harmless: they form no pairs.
 
     Read back from clusters.csv rather than recomputed, so the thing being measured is the
     artifact that was actually shipped.
@@ -718,12 +727,15 @@ def score_against_ground_truth(profile: Profile, truth_column: str, log=print) -
         )
 
     conn = connect(profile)
-    id_col = profile.id_column
     # Column names in `raw` were made SQL-safe on load; apply the same transformation.
     from .load_db import safe_column
 
+    # Keyed on the resolved _source_id, which is what clusters.csv holds. The source's own id
+    # column repeats where the export repeated a primary key, which would turn each repeat
+    # into a one-record "pair" that can never be predicted (a phantom missed duplicate) and
+    # drop every real pair involving the suffixed record.
     rows = conn.execute(
-        f'SELECT "{safe_column(id_col)}" AS sid, "{safe_column(truth_column)}" AS truth FROM raw'
+        f'SELECT _source_id AS sid, "{safe_column(truth_column)}" AS truth FROM raw'
     ).fetchall()
     conn.close()
 
@@ -739,8 +751,8 @@ def score_against_ground_truth(profile: Profile, truth_column: str, log=print) -
     for sid, label in predicted.items():
         predicted_groups.setdefault(label, []).append(sid)
 
-    # Restrict both sides to ids present in both views, so suffixed duplicate keys and rows
-    # with no truth value cannot distort the denominators.
+    # Restrict predictions to records that carry a truth value, so rows with no truth value
+    # cannot distort the denominators.
     known = {sid for members in truth_groups.values() for sid in members}
     truth_pairs = {p for p in _pairs_within_groups(truth_groups)}
     predicted_pairs = {

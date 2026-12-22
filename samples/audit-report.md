@@ -1,6 +1,6 @@
 # Data quality audit — chicago-business-licenses
 
-**Prepared 2026-09-05**
+**Prepared 2026-12-22**
 
 > This analysis was produced from a public dataset as a demonstration of method. It contains no client data.
 
@@ -23,7 +23,7 @@ Allowing for near-matches as well (different spellings, abbreviations and punctu
 Measured, not asserted. This dataset carries a column (`account_number`) that identifies the real-world entity behind each record. It was **held out** — never used for blocking and never used as a scoring feature — so it can be used to grade the match rule.
 
 - **Precision 99.9%** — of the record pairs the rule merged, this share genuinely belong together. 21 pairs were merged incorrectly.
-- **Recall 19.1%** — of the pairs that genuinely belong together, this share were found. 90,030 were missed.
+- **Recall 19.3%** — of the pairs that genuinely belong together, this share were found. 90,009 were missed.
 
 **Read the recall figure carefully, because it is a definition and not a defect.** The rule as configured treats one organization at two different addresses as two records, which is usually what a CRM wants: those are real, separate sites with separate contacts. The held-out column treats them as one customer. Almost every 'missed' pair is that disagreement rather than a failure to spot a duplicate.
 
@@ -75,9 +75,9 @@ Values that were present but malformed. Each of these either fails on import to 
 
 | Column | Problem | Records | % of records |
 |---|---|---|---|
-| zip_code | leading_zero_restored | 15 | 0.0% |
+| zip_code | unparseable | 10 | 0.0% |
+| zip_code | leading_zero_restored | 9 | 0.0% |
 | state | unrecognized | 6 | 0.0% |
-| zip_code | unparseable | 4 | 0.0% |
 
 ## Finding 4 — Integrity and unmatchable records
 
@@ -112,6 +112,6 @@ Problems that block a clean migration and are invisible in a spreadsheet.
 - Name-provenance weighting: **on** — a match on registered legal names counts in full; a legal-to-trading-name match counts x0.8 and a trading-name-to-trading-name match x0.7, because two businesses trading under one brand are not thereby the same business
 - Cluster cohesion: **on** (min, floor 0.8) — before two groups are combined, every pair across them is scored and the weakest must clear the floor. no merge was refused on this basis in this run
 - Name-frequency discounting: **off** — measured on this data and it did not improve accuracy, so it is disabled rather than left on for the sound of it. See the repository README for the sweep.
-- Pair comparisons performed: 67,580
+- Pair comparisons performed: 67,579
 
 Every figure in this report is produced by a committed SQL query against a named database built from the source export. The queries are in `sql/`, the pipeline that runs them is in `src/`, and re-running it on the same input reproduces this document.
