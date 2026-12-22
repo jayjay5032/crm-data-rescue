@@ -147,6 +147,10 @@ class TestStateAndPostcode(unittest.TestCase):
     def test_excel_eaten_leading_zero_restored(self):
         self.assertEqual(n.normalize_postcode("1234"), ("01234", "leading_zero_restored"))
 
+    def test_foreign_postcode_is_not_turned_into_a_zip(self):
+        self.assertEqual(n.normalize_postcode("H3P 3C"), ("H3P 3C", "unparseable"))
+        self.assertEqual(n.normalize_postcode("SW1A 1AA"), ("SW1A 1AA", "unparseable"))
+
     def test_missing(self):
         self.assertEqual(n.normalize_postcode("")[1], "missing")
 
@@ -155,6 +159,11 @@ class TestDate(unittest.TestCase):
     def test_iso_and_timestamp(self):
         self.assertEqual(n.normalize_date("2026-09-05"), ("2026-09-05", "ok"))
         self.assertEqual(n.normalize_date("2026-09-05T00:00:00.000"), ("2026-09-05", "ok"))
+
+    def test_month_name_shapes(self):
+        self.assertEqual(n.normalize_date("5 Mar 2026"), ("2026-03-05", "ok"))
+        self.assertEqual(n.normalize_date("March 5, 2026"), ("2026-03-05", "ok"))
+        self.assertEqual(n.normalize_date("05 OCT 2026"), ("2026-10-05", "ok"))
 
     def test_unambiguous_us_date(self):
         self.assertEqual(n.normalize_date("09/25/2026"), ("2026-09-25", "ok"))

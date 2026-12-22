@@ -321,6 +321,10 @@ def normalize_postcode(value: object) -> tuple[str, str]:
     if match:
         return match.group(1), "ok"
     digits = re.sub(r"[^0-9]", "", compact)
+    if 1 <= len(digits) <= 4 and re.search(r"[A-Za-z]", compact):
+        # A Canadian or UK postcode ('H3P 3C', 'SW1A 1AA') is not a ZIP that Excel ate the
+        # leading zero of; stitching its digits into '00033' would invent a US ZIP.
+        return raw, "unparseable"
     if 1 <= len(digits) <= 4:
         return digits.zfill(5), "leading_zero_restored"
     if len(digits) >= 5:
@@ -357,7 +361,10 @@ def normalize_date(value: object, dayfirst: bool = False) -> tuple[str, str]:
     if not raw:
         return "", "missing"
 
-    # ISO 8601 timestamps, which is what most APIs return.
+    # The whole value is tried first, so the spaced shapes ('5 Mar 2026', 'March 5, 2026')
+    # can match; then its first token, which is the date part of an ISO 8601 timestamp (what
+    # most APIs return) or of 'MM/DD/YYYY HH:MM'.
+    whole = collapse_space(raw.replace(",", " "))
     head = raw.replace("T", " ").split(" ")[0]
 
     if dayfirst:
@@ -370,12 +377,15 @@ def normalize_date(value: object, dayfirst: bool = False) -> tuple[str, str]:
     parsed: date | None = None
     used = ""
     for fmt in candidates:
-        try:
-            parsed = datetime.strptime(head, fmt).date()
-            used = fmt
+        for text in (whole, head):
+            try:
+                parsed = datetime.strptime(text, fmt).date()
+                used = fmt
+                break
+            except ValueError:
+                continue
+        if parsed is not None:
             break
-        except ValueError:
-            continue
 
     if parsed is None:
         return "", "unparseable"
