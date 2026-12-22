@@ -101,18 +101,17 @@ Outputs land in `output/<profile-name>/`.
 40,000 City of Chicago business licence records, fetched 2026-09-05. Full run: ~13 seconds
 after download, on a laptop, single-threaded, no third-party packages.
 
-**Every table below was re-measured against the current code on 2026-09-08** by re-running
-each swept configuration end to end, rather than being carried forward from the run that
-first produced it. An earlier revision quoted figures from the code state each feature was
-developed in, which drifted by up to 0.5% once later features landed; those tables no longer
-reproduced from a clean checkout, which for this repository is the defect that matters most.
-
-**Corrected 2026-12-22.** `score-truth` keyed the ground truth on the source's own id column
-rather than on the resolved record id. Each of the 127 repeated source keys therefore counted
-as a missed pair that could never be found, and every real pair involving a suffixed copy was
-left out. The headline accuracy table and the shipped-settings rows below are re-measured with
-the fix; the other sweep rows are the 2026-09-08 figures, and on the rows that were
-re-measured the fix moved recall by at most 0.2 points and false merges by 2.
+**Every table below was re-measured against the current code on 2026-12-22** by re-running
+each swept configuration end to end (`dedupe`, then `score-truth --truth-column
+account_number`, one profile variant per row), rather than being carried forward from the run
+that first produced it. That re-run followed a fix to `score-truth`, which had keyed the ground
+truth on the source's own id column rather than on the resolved record id: each of the 127
+repeated source keys counted as a missed pair that could never be found, and every real pair
+involving a suffixed copy was left out. The fix moved precision and recall by at most 0.2
+points and false merges by at most 187 on any swept row; no conclusion below changed.
+An earlier revision (before 2026-09-08) had also quoted figures from the code state each feature
+was developed in, which no longer reproduced from a clean checkout — for this repository the
+defect that matters most.
 
 | | |
 |---|---|
@@ -204,17 +203,14 @@ Swept against held-out ground truth on the company-level policy:
 
 | legal-legal | legal-dba | dba-dba | precision | recall | F1 | false merges |
 |---|---|---|---|---|---|---|
-| 1.0 | 1.0 | 1.0 (off) | 82.9% | 99.3% | 0.904 | 22,868 |
-| 1.0 | 0.95 | 0.90 | 98.8% | 99.9% | 0.993 | 1,355 |
-| 1.0 | 0.90 | 0.85 | 99.4% | 99.9% | 0.997 | 622 |
+| 1.0 | 1.0 | 1.0 (off) | 82.8% | 99.4% | 0.904 | 22,955 |
+| 1.0 | 0.95 | 0.90 | 98.8% | 100.0% | 0.994 | 1,374 |
+| 1.0 | 0.90 | 0.85 | 99.4% | 100.0% | 0.997 | 624 |
 | 1.0 | **0.80** | **0.70** | **99.5%** | **100.0%** | **0.997** | **563** |
-| 1.0 | 0.60 | 0.50 | 99.5% | 99.9% | 0.997 | 561 |
-
-_The shipped row (bold) is re-measured with the corrected scorer; the others are the
-2026-09-08 figures, which under-counted recall by about 0.1 point and false merges by 2._
+| 1.0 | 0.60 | 0.50 | 99.5% | 100.0% | 0.997 | 563 |
 
 **This is the single largest accuracy change in the pipeline**: F1 0.904 → 0.997, false merges
-22,868 → 563, and recall went *up* rather than trading off. On the location-level policy,
+22,955 → 563, and recall went *up* rather than trading off. On the location-level policy,
 precision 99.2% → **99.9%** and false merges 175 → **21**, recall unchanged. Everything at or
 below 0.80/0.70 measures identically, so the defaults sit at the start of a plateau.
 
@@ -224,7 +220,7 @@ across different accounts. Separating those needs a signal this dataset does not
 #### It also made cluster cohesion redundant here
 
 With the bad pairs no longer scoring above the merge threshold, no chaining forms, and the
-cohesion check now refuses **0** unions on both policies — down from 1,965 and 17. Worth
+cohesion check now refuses **0** unions on both policies — down from 1,929 and 17. Worth
 stating plainly: fixing the root cause in scoring removed the need for the downstream guard.
 Cohesion is kept on because it costs nothing when it is not firing and it is a real guardrail
 on client data where provenance weighting is not enough. On this data it is now a safety net
@@ -247,12 +243,12 @@ weighting both off so the frequency discount is the only variable:
 
 | enabled | min_records | floor | precision | recall | F1 | false merges |
 |---|---|---|---|---|---|---|
-| off | — | — | 76.0% | 99.9% | **0.863** | 35,123 |
-| on | 3 | 0.25 | **78.4%** | 46.3% | 0.582 | 14,196 |
-| on | 10 | 0.25 | 72.0% | 72.8% | 0.724 | 31,425 |
-| on | 25 | 0.25 | 74.8% | 93.6% | 0.832 | 35,012 |
-| on | 50 | 0.25 | 76.0% | 99.9% | 0.863 | 35,123 |
-| on | 3 | 0.80 | 75.8% | 92.7% | 0.834 | 32,845 |
+| off | — | — | 75.9% | 100.0% | **0.863** | 35,310 |
+| on | 3 | 0.25 | **78.3%** | 46.4% | 0.583 | 14,327 |
+| on | 10 | 0.25 | 72.0% | 73.0% | 0.725 | 31,611 |
+| on | 25 | 0.25 | 74.8% | 93.7% | 0.832 | 35,199 |
+| on | 50 | 0.25 | 75.9% | 100.0% | 0.863 | 35,310 |
+| on | 3 | 0.80 | 75.8% | 92.8% | 0.834 | 33,031 |
 
 No setting improves F1; the best rows are the ones where the discount is effectively inert.
 At the aggressive setting it removes 21,000 false merges and 60,000 true ones.
@@ -286,18 +282,18 @@ that would have been wrong.
               "max_cluster_size": 0, "max_cross_pairs": 40000 }
 ```
 
-Swept against held-out ground truth on the company-level policy, **measured before
-name-provenance weighting existed** — with provenance on, this check now refuses nothing
-(see above):
+Swept against held-out ground truth on the company-level policy **with name-provenance
+weighting off**, as it was when this check was built — with provenance on, this check now
+refuses nothing (see above):
 
 | mode | floor | unions refused | precision | recall | F1 | false merges |
 |---|---|---|---|---|---|---|
-| off | — | 0 | 76.0% | 99.9% | 0.863 | 35,123 |
-| min | 0.75 | 1,929 | **82.9%** | 99.3% | **0.904** | 22,868 |
-| min | 0.80 | 1,965 | **82.9%** | 99.3% | **0.904** | 22,818 |
-| min | 0.90 | 1,965 | 82.9% | 99.3% | **0.904** | 22,818 |
-| min | 0.93 | 104,262 | 96.6% | 27.1% | 0.423 | 1,061 |
-| mean | 0.85 | 1,646 | 82.8% | 99.5% | 0.904 | 22,979 |
+| off | — | 0 | 75.9% | 100.0% | 0.863 | 35,310 |
+| min | 0.75 | 1,929 | 82.8% | 99.4% | **0.904** | 22,955 |
+| min | 0.80 | 1,965 | **82.9%** | 99.4% | **0.904** | 22,904 |
+| min | 0.90 | 1,965 | **82.9%** | 99.4% | **0.904** | 22,904 |
+| min | 0.93 | 104,263 | 96.6% | 27.3% | 0.425 | 1,061 |
+| mean | 0.85 | 1,646 | 82.8% | 99.6% | **0.904** | 23,066 |
 
 Floors from 0.70 to 0.90 are a **plateau**, not a tuned knife-edge — the setting is robust.
 0.93 collapses because same-name pairs under that profile score 0.915, so the floor starts
@@ -327,7 +323,8 @@ does declare the trading name. That is the point. It is a judgement call, so it 
 person with a `decision` column rather than being decided silently in either direction.
 
 **A correction to an earlier version of this file**, which claimed roughly 34,000 of the
-35,123 false merges came from chaining. That was wrong, and the error is worth recording.
+35,123 false merges (35,310 as re-measured) came from chaining. That was wrong, and the error
+is worth recording.
 The 99.5%-precision baseline was computed over records sharing a **`name_key`**, but blocking
 puts a record in a block for **each** of its name keys, primary *and* trading name. Measured
 the way blocking actually works:
@@ -338,13 +335,12 @@ the way blocking actually works:
 | `name_key` **or** `name_key_alt` (what blocking does) | 135,730 | 111,499 | **24,231** | 82.1% |
 
 So the accounting is: **~11,000** false merges came from chaining, not 34,000, and cohesion
-removed **12,255** — essentially all of the chaining. The **~22,870 that remain are directly
-scored pairs**, not closure artifacts: two records that genuinely share a trading name but
-are different businesses.
+(floor 0.75) removed **12,355** — essentially all of the chaining. The **~22,960 that remain
+are directly scored pairs**, not closure artifacts: two records that genuinely share a trading
+name but are different businesses.
 
-(Both rows above were measured before name-provenance weighting existed. The 563 in the first
-row equals the shipped figure: the 561 quoted here before 2026-12-22 came from the `score-truth`
-keying error described under "Results on the sample dataset".)
+(The table counts record pairs by grouping alone, with no scoring, so name-provenance weighting
+does not enter it. The 563 false pairs in its first row are the shipped residual.)
 
 That points at the next fix, and it is a different one: `best_name_match` takes the best
 score across the legal/trading cross product, treating a trading-name match as equal

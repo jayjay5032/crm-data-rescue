@@ -151,9 +151,9 @@ class Cohesion:
     Union-find takes the transitive closure of accepted pairs: merge A-B and B-C and you
     have also merged A-C, which was never scored and may not resemble a match at all. One
     record whose trading name bridges two unrelated name groups can therefore pull both into
-    a single cluster. On the Chicago sample that accounted for roughly 34,000 of 35,123
-    false merges under company-level matching -- far more than any scoring change could
-    reach, because the offending pairs were never scored in the first place.
+    a single cluster. On the Chicago sample, with name-provenance weighting off, that
+    accounted for about 11,000 of 35,310 false merges under company-level matching, and
+    this check removed them (README, "Cluster cohesion").
 
     So before two clusters are joined, every cross-cluster pair is scored and the weakest
     (``mode="min"``) or the average (``mode="mean"``) must clear ``floor``. A union that

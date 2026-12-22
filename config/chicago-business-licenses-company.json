@@ -53,7 +53,7 @@
     "floor": null,
     "max_cluster_size": 0,
     "max_cross_pairs": 40000,
-    "_why": "mode=min with the floor inheriting review_threshold (0.75). Measured: precision 75.9% -> 82.9%, recall 100.0% -> 99.4%, F1 0.863 -> 0.904, false merges 35,310 -> 22,904. Floors 0.75-0.90 are equivalent; 0.93 collapses recall because same-name pairs score 0.915."
+    "_why": "mode=min with the floor inheriting review_threshold (0.75). Measured with provenance off: precision 75.9% -> 82.8%, recall 100.0% -> 99.4%, F1 0.863 -> 0.904, false merges 35,310 -> 22,955. Floors 0.70-0.90 are equivalent; 0.93 collapses recall because same-name pairs score 0.915."
   },
 
   "name_frequency": {
