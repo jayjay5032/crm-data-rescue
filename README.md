@@ -95,6 +95,7 @@ Outputs land in `output/<profile-name>/`.
 | `sql/` | The audit and survivorship queries |
 | `config/` | One source profile per client or dataset |
 | `tests/` | Unit tests for the normalizers and the match rule |
+| `bench/` | Synthetic test of the match rule on altered names |
 
 ## Results on the sample dataset
 
@@ -126,6 +127,9 @@ defect that matters most.
 | Unions refused by the cohesion check | 0 |
 | Reconciliation checks | 4 / 4 passed |
 
+31,391 + 8,608 = 39,999: 1 record has no usable name after normalization, so it is reported as
+unmatchable and loaded unmerged.
+
 ### The match rule was measured, not asserted
 
 The dataset carries `account_number`, the city's own key for the real business behind each
@@ -142,11 +146,35 @@ a feature the matcher could use would be circular.
 _Both rows are with cluster cohesion and name-provenance weighting on; the before/after for
 each is below._
 
+**These scores do not measure fuzzy matching.** The city writes the same legal name, letter for
+letter, on every licence of an account: 0 accounts here have two spellings. So one line of SQL,
+`GROUP BY legal_name`, scores 99.7% precision and 100% recall with 335 false merges, which is
+better than the company-level row above. What the table does show is what trading-name matches
+cost, and how far the two definitions of "duplicate" are apart.
+
+To see what the rule does when names differ, `python bench/name_variation.py` adds one altered
+twin to each of 6,000 records and counts what happens to the pair:
+
+| How the twin's name was altered | Location: merged | Location: sent to review | Location: missed | Company: merged | Company: missed |
+|---|---|---|---|---|---|
+| Case and punctuation | 99% | 0% | 1% | 100% | 0% |
+| Legal suffix added or dropped | 99% | 0% | 1% | 100% | 0% |
+| Two letters swapped | 4% | 38% | 58% | 3% | 97% |
+| One letter missing | 10% | 51% | 39% | 9% | 91% |
+| Words in another order | 11% | 0% | 89% | 12% | 88% |
+| One word missing | 14% | 45% | 41% | 13% | 87% |
+
+Formatting and suffix differences are handled. **Typos, reordered words and missing words mostly
+are not**, because blocking needs the same name key (company) or the same postcode and first four
+letters (location) before two records are compared at all. The alterations are synthetic, so this
+shows which kinds of variation are caught, not how common each is in a real CRM. The company-level
+profile sent none of these pairs to review.
+
 **The gap between those two rows is the finding, not a defect.** They differ only in what
 "duplicate" is taken to mean:
 
-- 100% of true duplicate pairs share the same normalized name key — so the name normalizer
-  is recovering entity identity essentially perfectly.
+- 100% of true duplicate pairs share the same normalized name key, because their raw legal
+  names are already identical.
 - But **73% of them sit at different postcodes**, because they are one company operating at
   many sites (McDonald's site 1 and site 34; ABM Industry Groups sites 176 and 314).
 
@@ -344,11 +372,9 @@ name but are different businesses.
 (The table counts record pairs by grouping alone, with no scoring, so name-provenance weighting
 does not enter it. The 563 false pairs in its first row are the shipped residual.)
 
-That points at the next fix, and it is a different one: `best_name_match` takes the best
-score across the legal/trading cross product, treating a trading-name match as equal
-evidence to a legal-name match. Weighting a DBA match below a legal-name match, or requiring
-corroboration from another field when only the DBA agrees, is where the remaining 17% of
-precision lives. Not yet implemented.
+That pointed at the next fix, which is a different one: `best_name_match` treated a trading-name
+match as equal evidence to a legal-name match. Weighting it lower is the name-provenance setting
+described above, and it is on in both shipped profiles.
 
 ## The match rule
 
